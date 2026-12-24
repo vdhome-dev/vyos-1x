@@ -71,6 +71,8 @@
             auth = {{ 'psk' if peer_conf.authentication.mode == 'pre-shared-secret' else 'pubkey' }}
 {% if peer_conf.authentication.mode == 'rsa' %}
             pubkeys = {{ peer_conf.authentication.rsa.remote_key }}.pem
+{% elif peer_conf.authentication.mode == 'x509' and peer_conf.authentication.x509.revocation is vyos_defined %}
+            revocation = {{ peer_conf.authentication.x509.revocation }}
 {% endif %}
         }
         children {
