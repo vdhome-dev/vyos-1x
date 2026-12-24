@@ -131,6 +131,33 @@ class TestProtocolsPIM(VyOSUnitTestSHIM.TestCase):
         self.assertIn(f' spt-switchover infinity-and-beyond prefix-list {prefix_list}', frrconfig)
         self.assertIn(f' ecmp rebalance', frrconfig)
 
+    def test_05_pim_multicast_boundary(self):
+        prefix_list = 'pim-boundary'
+        access_list = '110'
+        policy = ['policy', 'prefix-list', prefix_list, 'rule', '10']
+        self.cli_set(policy + ['action', 'permit'])
+        self.cli_set(policy + ['prefix', '239.1.0.0/16'])
+        self.cli_set(policy + ['le', '32'])
+        policy = ['policy', 'access-list', access_list, 'rule', '10']
+        self.cli_set(policy + ['action', 'permit'])
+        self.cli_set(policy + ['source', 'any'])
+        self.cli_set(policy + ['destination', 'any'])
+
+        interfaces = Section.interfaces('ethernet')
+        for interface in interfaces:
+            path = base_path + ['interface', interface, 'multicast-boundary']
+            self.cli_set(path + ['prefix-list', prefix_list])
+            self.cli_set(path + ['access-list', access_list])
+
+        self.cli_commit()
+
+        for interface in interfaces:
+            frrconfig = self.getFRRconfig(f'interface {interface}', stop_section='^exit')
+            self.assertIn(f' ip multicast boundary oil {prefix_list}', frrconfig)
+            self.assertIn(f' ip multicast boundary {access_list}', frrconfig)
+
+        self.cli_delete(['policy'])
+
     def test_03_pim_igmp_proxy(self):
         igmp_proxy = ['protocols', 'igmp-proxy']
         rp = '127.0.0.1'

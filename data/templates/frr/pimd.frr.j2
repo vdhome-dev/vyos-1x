@@ -15,6 +15,12 @@ interface {{ iface }}
 {%         if iface_config.hello is vyos_defined %}
  ip pim hello {{ iface_config.hello }}
 {%         endif %}
+{%         if iface_config.multicast_boundary.access_list is vyos_defined %}
+ ip multicast boundary {{ iface_config.multicast_boundary.access_list }}
+{%         endif %}
+{%         if iface_config.multicast_boundary.prefix_list is vyos_defined %}
+ ip multicast boundary oil {{ iface_config.multicast_boundary.prefix_list }}
+{%         endif %}
 {%         if iface_config.no_unicast_bsm is vyos_defined %}
  no ip pim unicast-bsm
 {%         endif %}
