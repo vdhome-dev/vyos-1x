@@ -183,6 +183,15 @@ class TunnelInterfaceTest(BasicInterfaceTest.TestCase):
         self.assertEqual(remote_ip4,    conf['linkinfo']['info_data']['remote'])
         self.assertEqual(0,             conf['linkinfo']['info_data']['ttl'])
         self.assertFalse(               conf['linkinfo']['info_data']['pmtudisc'])
+        self.assertEqual('0x20',        conf['linkinfo']['info_data']['tos'])
+
+        # The default can be stated as well
+        self.cli_set(self._base_path + [interface, 'parameters', 'ip', 'tos', 'inherit'])
+        self.cli_commit()
+
+        conf = get_interface_config(interface)
+        # iproute2 reports inherit as 0x1
+        self.assertEqual('0x1',         conf['linkinfo']['info_data']['tos'])
 
     def test_gretap_parameters_change(self):
         interface = f'tun1040'
