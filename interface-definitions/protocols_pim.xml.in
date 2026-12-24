@@ -24,6 +24,7 @@
             #include <include/pim/bsm.xml.i>
             #include <include/pim/dr-priority.xml.i>
             #include <include/pim/hello.xml.i>
+            #include <include/pim/multicast-boundary.xml.i>
             #include <include/pim/passive.xml.i>
             #include <include/source-address-ipv4.xml.i>
             <node name="igmp">
