@@ -873,6 +873,28 @@ class TestQoS(VyOSUnitTestSHIM.TestCase):
 
         self.assertEqual(tc_filters_old, cmdl(['tc', '-details', 'filter', 'show', 'dev', interface]))
 
+    def test_shaper_class_ceiling(self):
+        interface = self._interfaces[0]
+        policy_name = f'qos-policy-{interface}'
+        policy = ['policy', 'shaper', policy_name]
+
+        self.cli_set(base_path + ['interface', interface, 'egress', policy_name])
+        self.cli_set(base_path + policy + ['bandwidth', '10mbit'])
+        self.cli_set(base_path + policy + ['default', 'bandwidth', '1mbit'])
+        self.cli_set(base_path + policy + ['class', '10', 'bandwidth', '1mbit'])
+        self.cli_set(base_path + policy + ['class', '10', 'ceiling', '10mbit'])
+        self.cli_set(base_path + policy + ['class', '10', 'match', 'one', 'ip', 'dscp', 'EF'])
+        self.cli_set(base_path + policy + ['class', '10', 'match', 'two', 'ip', 'dscp', 'CS5'])
+        self.cli_commit()
+
+        classes = cmdl(['tc', 'class', 'show', 'dev', interface])
+        self.assertIn('rate 1Mbit ceil 10Mbit', classes)
+
+        # Both matches lead to the class, neither polices it to its bandwidth
+        filters = get_tc_filter_details(interface)
+        self.assertEqual(filters.count('flowid 1:a'), 2)
+        self.assertNotIn('police', filters)
+
     def test_16_wrong_traffic_match_group(self):
         interface = self._interfaces[0]
         self.cli_set(['qos', 'interface', interface])
