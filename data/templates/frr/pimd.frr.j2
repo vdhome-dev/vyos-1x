@@ -71,6 +71,23 @@ router pim
 {% if keep_alive_timer is vyos_defined %}
  keep-alive-timer {{ keep_alive_timer }}
 {% endif %}
+{% if msdp.originator_id is vyos_defined %}
+ msdp originator-id {{ msdp.originator_id }}
+{% endif %}
+{% if msdp.peer is vyos_defined %}
+{%     for peer, peer_config in msdp.peer.items() %}
+ msdp peer {{ peer }} source {{ peer_config.source_address }}
+{%         if peer_config.password is vyos_defined %}
+ msdp peer {{ peer }} password {{ peer_config.password }}
+{%         endif %}
+{%         if peer_config.sa_filter.import is vyos_defined %}
+ msdp peer {{ peer }} sa-filter {{ peer_config.sa_filter.import }} in
+{%         endif %}
+{%         if peer_config.sa_filter.export is vyos_defined %}
+ msdp peer {{ peer }} sa-filter {{ peer_config.sa_filter.export }} out
+{%         endif %}
+{%     endfor %}
+{% endif %}
 {% if packets is vyos_defined %}
  packets {{ packets }}
 {% endif %}

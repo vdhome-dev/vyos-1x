@@ -67,6 +67,11 @@ def verify(config_dict):
                 if IPv4Address(join_addr) in IPv4Network(RESERVED_MC_NET):
                     raise ConfigError(f'Groups within {RESERVED_MC_NET} are reserved and cannot be joined!')
 
+    if 'msdp' in pim:
+        for peer, peer_config in pim['msdp'].get('peer', {}).items():
+            if 'source_address' not in peer_config:
+                raise ConfigError(f'Source address must be defined for MSDP peer "{peer}"!')
+
     if 'rp' in pim:
         if 'address' not in pim['rp']:
             raise ConfigError('PIM rendezvous point needs to be defined!')

@@ -158,6 +158,40 @@ class TestProtocolsPIM(VyOSUnitTestSHIM.TestCase):
 
         self.cli_delete(['policy'])
 
+    def test_06_pim_msdp(self):
+        originator = '192.0.2.1'
+        peer = '192.0.2.2'
+        password = 'msdp-secret'
+        for access_list in ['120', '121']:
+            policy = ['policy', 'access-list', access_list, 'rule', '10']
+            self.cli_set(policy + ['action', 'permit'])
+            self.cli_set(policy + ['source', 'any'])
+            self.cli_set(policy + ['destination', 'any'])
+
+        for interface in Section.interfaces('ethernet'):
+            self.cli_set(base_path + ['interface', interface])
+
+        self.cli_set(base_path + ['msdp', 'originator-id', originator])
+        self.cli_set(base_path + ['msdp', 'peer', peer, 'password', password])
+        self.cli_set(base_path + ['msdp', 'peer', peer, 'sa-filter', 'import', '120'])
+        self.cli_set(base_path + ['msdp', 'peer', peer, 'sa-filter', 'export', '121'])
+
+        # verify() - a peer needs a source address
+        with self.assertRaises(ConfigSessionError):
+            self.cli_commit()
+        self.cli_set(base_path + ['msdp', 'peer', peer, 'source-address', originator])
+
+        self.cli_commit()
+
+        frrconfig = self.getFRRconfig('router pim', stop_section='^exit')
+        self.assertIn(f' msdp originator-id {originator}', frrconfig)
+        self.assertIn(f' msdp peer {peer} source {originator}', frrconfig)
+        self.assertIn(f' msdp peer {peer} password {password}', frrconfig)
+        self.assertIn(f' msdp peer {peer} sa-filter 120 in', frrconfig)
+        self.assertIn(f' msdp peer {peer} sa-filter 121 out', frrconfig)
+
+        self.cli_delete(['policy'])
+
     def test_03_pim_igmp_proxy(self):
         igmp_proxy = ['protocols', 'igmp-proxy']
         rp = '127.0.0.1'
