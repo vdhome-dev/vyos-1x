@@ -127,6 +127,7 @@
           </node>
           #include <include/pim/join-prune-interval.xml.i>
           #include <include/pim/keep-alive-timer.xml.i>
+          #include <include/pim/msdp.xml.i>
           #include <include/pim/packets.xml.i>
           #include <include/pim/register-suppress-time.xml.i>
           <node name="register-accept-list">
