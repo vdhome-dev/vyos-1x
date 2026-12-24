@@ -21,6 +21,7 @@ from base_vyostest_shim import VyOSUnitTestSHIM
 from vyos.configsession import ConfigSessionError
 from vyos.frrender import pim_daemon
 from vyos.ifconfig import Section
+from vyos.utils.process import cmd
 from vyos.utils.process import process_named_running
 
 base_path = ['protocols', 'pim']
@@ -224,6 +225,43 @@ class TestProtocolsPIM(VyOSUnitTestSHIM.TestCase):
                         self.assertIn(f' ip igmp join-group {join} {source}', frrconfig)
                 else:
                     self.assertIn(f' ip igmp join-group {join}', frrconfig)
+
+    def test_06_pim_lists_before_daemon(self):
+        # pimd only runs when PIM is configured. A list committed earlier must
+        # still be known to it, or the boundary is refused.
+        prefix_list = 'pim-early'
+        policy = ['policy', 'prefix-list', prefix_list, 'rule', '10']
+        self.cli_set(policy + ['action', 'permit'])
+        self.cli_set(policy + ['prefix', '239.2.0.0/16'])
+        self.cli_commit()
+
+        interface = Section.interfaces('ethernet')[0]
+        self.cli_set(base_path + ['interface', interface, 'multicast-boundary',
+                                  'prefix-list', prefix_list])
+        self.cli_commit()
+
+        frrconfig = self.getFRRconfig(f'interface {interface}', stop_section='^exit')
+        self.assertIn(f' ip multicast boundary oil {prefix_list}', frrconfig)
+
+        self.cli_delete(['policy'])
+
+    def test_07_pim_lists_reach_all_daemons(self):
+        # The list of a boundary is loaded before the reload. All other daemons
+        # must have it as well: a route-map in bgpd can use the same list.
+        prefix_list = 'pim-shared'
+        policy = ['policy', 'prefix-list', prefix_list, 'rule', '10']
+        self.cli_set(policy + ['action', 'permit'])
+        self.cli_set(policy + ['prefix', '239.3.0.0/16'])
+        interface = Section.interfaces('ethernet')[0]
+        self.cli_set(base_path + ['interface', interface, 'multicast-boundary',
+                                  'prefix-list', prefix_list])
+        self.cli_commit()
+
+        for daemon in ['pimd', 'bgpd', 'zebra']:
+            config = cmd(f'vtysh -d {daemon} -c "show running-config"')
+            self.assertIn(f'ip prefix-list {prefix_list} seq 10', config, msg=daemon)
+
+        self.cli_delete(['policy'])
 
 if __name__ == '__main__':
     unittest.main(verbosity=2, failfast=VyOSUnitTestSHIM.TestCase.debug_on())

@@ -38,6 +38,7 @@ from vyos.utils.dict import dict_search
 from vyos.utils.dict import dict_set_nested
 from vyos.utils.file import read_file
 from vyos.utils.file import write_file
+from vyos.utils.process import process_named_running
 from vyos.utils.process import rc_cmd
 from vyos.template import get_dhcp_router
 from vyos.template import get_wwan_router
@@ -119,6 +120,7 @@ def drop_conflicting_discard_routes(output: str) -> tuple:
     return output, messages
 
 frr_config_file: str = '/run/frr/config/vyos.frr.conf'
+pim_lists_file: str = '/run/frr/config/pimd-lists.conf'
 # Configuration of the last successful reload, for consumers which have no
 # cached configuration of their own
 frr_applied_config_file: str = '/run/frr/config/vyos.frr.applied.conf'
@@ -1088,6 +1090,31 @@ class FRRender:
         self._pending = (config_dict, dhcp_gateways, wwan_gateways)
         return True
 
+    def _load_pim_lists(self):
+        """
+        pimd refuses a multicast boundary when its prefix-list or access-list is
+        not applied yet. This is the case when both are part of the same reload,
+        and when the list was committed before pimd was started: all other daemons
+        have it, thus frr-reload.py does not send it again. Hand it over first.
+        All daemons get it: frr-reload.py reads one configuration for all of them,
+        and would skip a list which only pimd has.
+        """
+        if not process_named_running(pim_daemon):
+            return None
+        lists = [line for line in read_file(self._frr_conf).splitlines()
+                 if line.startswith(('ip prefix-list ', 'access-list '))]
+        if not lists:
+            return None
+        write_file(pim_lists_file, '\n'.join(lists) + '\n')
+        # A daemon which was just started needs a moment to accept connections
+        for _ in range(10):
+            rc, emsg = rc_cmd(f'vtysh -f {pim_lists_file}')
+            if rc == 0:
+                break
+            sleep(1)
+        debug(emsg)
+        return None
+
     def apply(self, count_max=5):
         pending, self._pending = self._pending, None
 
@@ -1097,6 +1124,8 @@ class FRRender:
         if rc != 0:
             debug(emsg)
             raise ConfigError(ERROR_RELOAD_TEST)
+
+        self._load_pim_lists()
 
         count = 0
         emsg = ''
