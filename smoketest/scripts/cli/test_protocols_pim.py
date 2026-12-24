@@ -263,5 +263,17 @@ class TestProtocolsPIM(VyOSUnitTestSHIM.TestCase):
 
         self.cli_delete(['policy'])
 
+    def test_08_pim_boundary_needs_its_list(self):
+        interface = Section.interfaces('ethernet')[0]
+        path = base_path + ['interface', interface, 'multicast-boundary']
+
+        for option, name in [('prefix-list', 'pim-missing'), ('access-list', '199')]:
+            self.cli_set(path + [option, name])
+            # verify() - the list does not exist
+            with self.assertRaises(ConfigSessionError):
+                self.cli_commit()
+            self.cli_delete(path + [option])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2, failfast=VyOSUnitTestSHIM.TestCase.debug_on())

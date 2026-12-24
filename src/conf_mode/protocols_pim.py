@@ -20,7 +20,9 @@ from signal import SIGTERM
 from sys import exit
 
 from vyos.config import Config
+from vyos.configverify import verify_access_list
 from vyos.configverify import verify_interface_exists
+from vyos.configverify import verify_prefix_list
 from vyos.configverify import has_frr_protocol_in_dict
 from vyos.frrender import get_frrender_dict
 from vyos.frrender import pim_daemon
@@ -62,6 +64,12 @@ def verify(config_dict):
             for join_addr in interface_config['igmp']['join']:
                 if IPv4Address(join_addr) in IPv4Network(RESERVED_MC_NET):
                     raise ConfigError(f'Groups within {RESERVED_MC_NET} are reserved and cannot be joined!')
+
+        boundary = interface_config.get('multicast_boundary', {})
+        if 'access_list' in boundary:
+            verify_access_list(boundary['access_list'], config_dict)
+        if 'prefix_list' in boundary:
+            verify_prefix_list(boundary['prefix_list'], config_dict)
 
     if 'rp' in pim:
         if 'address' not in pim['rp']:
