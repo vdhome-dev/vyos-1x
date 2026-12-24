@@ -248,7 +248,10 @@ class QoSBase:
 
                 if 'match' in cls_config:
                     has_filter = False
-                    has_action_policy = any(tmp in ['exceed', 'bandwidth', 'burst'] for tmp in cls_config)
+                    # Only a limiter polices. In the other policies the bandwidth of a class is
+                    # its share of the qdisc: policed to it, a class never reaches its ceiling.
+                    has_action_policy = self.qostype == 'limiter' and any(
+                        tmp in ['exceed', 'bandwidth', 'burst'] for tmp in cls_config)
                     max_index = len(cls_config['match'])
                     for index, (match, match_config) in enumerate(cls_config['match'].items(), start=1):
                         filter_cmd = filter_cmd_base
