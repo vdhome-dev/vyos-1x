@@ -25,10 +25,7 @@ from cryptography.hazmat.primitives import hashes
 from base_vyostest_shim import VyOSUnitTestSHIM
 from vyos.configsession import ConfigSessionError
 
-from vyos.pki import create_certificate
-from vyos.pki import create_certificate_request
 from vyos.pki import encode_certificate
-from vyos.pki import encode_public_key
 from vyos.pki import load_certificate
 from vyos.pki import load_private_key
 from vyos.utils.file import read_file

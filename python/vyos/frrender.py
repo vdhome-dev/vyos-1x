@@ -37,10 +37,13 @@ from vyos.utils.dict import dict_set_nested
 from vyos.utils.file import read_file
 from vyos.utils.file import write_file
 from vyos.utils.process import cmd
+from vyos.utils.process import process_named_running
 from vyos.utils.process import rc_cmd
 from vyos.template import get_dhcp_router
 from vyos.template import render_to_string
 from vyos import ConfigError
+
+pim_lists_file: str = '/run/frr/config/pimd-lists.conf'
 
 def debug(message):
     if not os.path.exists(frr_debug_enable):
@@ -829,6 +832,29 @@ class FRRender:
         debug('FRR:        RENDERING CONFIG COMPLETE')
         return True
 
+    def _load_pim_lists(self):
+        """
+        pimd refuses a multicast boundary when its prefix-list or access-list is
+        not applied yet. This is the case when both are part of the same reload,
+        and when the list was committed before pimd was started: all other daemons
+        have it, thus frr-reload.py does not send it again. Hand it over first.
+        """
+        if not process_named_running(pim_daemon):
+            return None
+        lists = [line for line in read_file(self._frr_conf).splitlines()
+                 if line.startswith(('ip prefix-list ', 'access-list '))]
+        if not lists:
+            return None
+        write_file(pim_lists_file, '\n'.join(lists) + '\n')
+        # A daemon which was just started needs a moment to accept connections
+        for _ in range(10):
+            rc, emsg = rc_cmd(f'vtysh -f {pim_lists_file}')
+            if rc == 0:
+                break
+            sleep(1)
+        debug(emsg)
+        return None
+
     def apply(self, count_max=5):
         # Do a config reload test
         cmdline = f'/usr/lib/frr/frr-reload.py --test'
@@ -836,6 +862,8 @@ class FRRender:
         if rc != 0:
             debug(emsg)
             raise ConfigError(ERROR_RELOAD_TEST)
+
+        self._load_pim_lists()
 
         count = 0
         emsg = ''
