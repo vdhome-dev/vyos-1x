@@ -114,6 +114,9 @@
 {% if config.strict_capability_match is vyos_defined %}
  neighbor {{ neighbor }} strict-capability-match
 {% endif %}
+{% if config.tcp_mss is vyos_defined %}
+ neighbor {{ neighbor }} tcp-mss {{ config.tcp_mss }}
+{% endif %}
 {% if config.ttl_security.hops is vyos_defined %}
  neighbor {{ neighbor }} ttl-security hops {{ config.ttl_security.hops }}
 {% endif %}

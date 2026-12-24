@@ -56,6 +56,7 @@ neighbor_config = {
         'password'         : 'VyOS-Secure123',
         'shutdown'         : '',
         'cap_over'         : '',
+        'tcp_mss'          : '1300',
         'ttl_security'     : '5',
         'system_as'        : '300',
         'route_map_in'     : route_map_in,
@@ -104,6 +105,7 @@ neighbor_config = {
         'password'         : 'VyOS-Secure123',
         'shutdown'         : '',
         'cap_over'         : '',
+        'tcp_mss'          : '1300',
         'ttl_security'     : '5',
         'system_as'        : '300',
         'solo'             : '',
@@ -141,6 +143,7 @@ peer_group_config = {
         'shutdown'         : '',
         'solo'             : '',
         'cap_over'         : '',
+        'tcp_mss'          : '1300',
         'ttl_security'     : '5',
         'disable_conn_chk' : '',
         'p_attr_discard'   : ['100', '150', '200'],
@@ -292,6 +295,8 @@ class TestProtocolsBGP(VyOSUnitTestSHIM.TestCase):
             self.assertIn(f' neighbor {peer} solo', frrconfig)
         if 'shutdown' in peer_config:
             self.assertIn(f' neighbor {peer} shutdown', frrconfig)
+        if 'tcp_mss' in peer_config:
+            self.assertIn(f' neighbor {peer} tcp-mss {peer_config["tcp_mss"]}', frrconfig)
         if 'ttl_security' in peer_config:
             self.assertIn(f' neighbor {peer} ttl-security hops {peer_config["ttl_security"]}', frrconfig)
         if 'update_src' in peer_config:
@@ -523,6 +528,8 @@ class TestProtocolsBGP(VyOSUnitTestSHIM.TestCase):
                 self.cli_set(base_path + ['neighbor', peer, 'shutdown'])
             if 'solo' in peer_config:
                 self.cli_set(base_path + ['neighbor', peer, 'solo'])
+            if 'tcp_mss' in peer_config:
+                self.cli_set(base_path + ['neighbor', peer, 'tcp-mss', peer_config["tcp_mss"]])
             if 'ttl_security' in peer_config:
                 self.cli_set(base_path + ['neighbor', peer, 'ttl-security', 'hops', peer_config["ttl_security"]])
             if 'update_src' in peer_config:
@@ -630,6 +637,8 @@ class TestProtocolsBGP(VyOSUnitTestSHIM.TestCase):
                 self.cli_set(base_path + ['peer-group', peer_group, 'solo'])
             if 'shutdown' in config:
                 self.cli_set(base_path + ['peer-group', peer_group, 'shutdown'])
+            if 'tcp_mss' in config:
+                self.cli_set(base_path + ['peer-group', peer_group, 'tcp-mss', config["tcp_mss"]])
             if 'ttl_security' in config:
                 self.cli_set(base_path + ['peer-group', peer_group, 'ttl-security', 'hops', config["ttl_security"]])
             if 'update_src' in config:
