@@ -529,7 +529,7 @@ class TestVPNIPsec(VyOSUnitTestSHIM.TestCase):
         bind_path = peer_path + ['tunnel', tunnel_id, 'bind']
         self.assertTrue(is_up(f'tun{tunnel_id}'))
         self.cli_set(bind_path + [f'tun{int(tunnel_id) + 1}'])
-        with self.assertRaisesRegex(ConfigSessionError, 'does not exist'):
+        with self.assertRaisesRegex(ConfigSessionError, r'does\s+not\s+exist'):
             self.cli_commit()
         self.cli_set(bind_path + [f'tun{tunnel_id}'])
         self.cli_commit()
