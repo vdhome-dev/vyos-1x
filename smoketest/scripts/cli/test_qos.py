@@ -830,12 +830,12 @@ class TestQoS(VyOSUnitTestSHIM.TestCase):
         self.cli_commit()
 
         tc_filters_old = cmdl(['tc', '-details', 'filter', 'show', 'dev', interface])
-        self.assertIn('match 00280000/00ff0000', tc_filters_old)
-        self.assertIn('match 00880000/00ff0000', tc_filters_old)
-        self.assertIn('match 00980000/00ff0000', tc_filters_old)
-        self.assertIn('match 00800000/00ff0000', tc_filters_old)
-        self.assertIn('match 00a00000/00ff0000', tc_filters_old)
-        self.assertIn('match 00b80000/00ff0000', tc_filters_old)
+        self.assertIn('match 00280000/00fc0000', tc_filters_old)
+        self.assertIn('match 00880000/00fc0000', tc_filters_old)
+        self.assertIn('match 00980000/00fc0000', tc_filters_old)
+        self.assertIn('match 00800000/00fc0000', tc_filters_old)
+        self.assertIn('match 00a00000/00fc0000', tc_filters_old)
+        self.assertIn('match 00b80000/00fc0000', tc_filters_old)
         # delete config by old syntax
         self.cli_delete(base_policy_path)
         self.cli_delete(['qos', 'interface', interface, 'egress', 'VyOS-HTB'])
@@ -872,6 +872,29 @@ class TestQoS(VyOSUnitTestSHIM.TestCase):
         self.cli_commit()
 
         self.assertEqual(tc_filters_old, cmdl(['tc', '-details', 'filter', 'show', 'dev', interface]))
+
+    def test_match_dscp(self):
+        interface = self._interfaces[0]
+        policy = ['policy', 'shaper', f'qos-policy-{interface}']
+
+        self.cli_set(base_path + ['interface', interface, 'egress', f'qos-policy-{interface}'])
+        self.cli_set(base_path + policy + ['bandwidth', '10mbit'])
+        self.cli_set(base_path + policy + ['default', 'bandwidth', '1mbit'])
+        for cls, family, dscp in [('10', 'ip', 'EF'), ('20', 'ipv6', 'EF'),
+                                  ('30', 'ip', '10'), ('40', 'ipv6', '10')]:
+            self.cli_set(base_path + policy + ['class', cls, 'bandwidth', '1mbit'])
+            self.cli_set(base_path + policy + ['class', cls, 'match', 'dscp', family, 'dscp', dscp])
+        self.cli_commit()
+
+        # The first 32 bits of a header hold the DSCP. The two ECN bits below it
+        # must not count, otherwise ECN capable traffic ends up in the default class.
+        filters = get_tc_filter_details(interface)
+        # IPv4: version (4), IHL (4), DSCP (6), ECN (2), total length (16)
+        self.assertIn('match 00b80000/00fc0000 at 0', filters)
+        self.assertIn('match 00280000/00fc0000 at 0', filters)
+        # IPv6: version (4), DSCP (6), ECN (2), flow label (20)
+        self.assertIn('match 0b800000/0fc00000 at 0', filters)
+        self.assertIn('match 02800000/0fc00000 at 0', filters)
 
     def test_16_wrong_traffic_match_group(self):
         interface = self._interfaces[0]
