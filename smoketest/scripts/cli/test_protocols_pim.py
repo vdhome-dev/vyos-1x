@@ -21,7 +21,7 @@ from base_vyostest_shim import VyOSUnitTestSHIM
 from vyos.configsession import ConfigSessionError
 from vyos.frrender import pim_daemon
 from vyos.ifconfig import Section
-from vyos.utils.process import cmd
+from vyos.utils.process import cmdl
 from vyos.utils.process import process_named_running
 
 base_path = ['protocols', 'pim']
@@ -258,7 +258,7 @@ class TestProtocolsPIM(VyOSUnitTestSHIM.TestCase):
         self.cli_commit()
 
         for daemon in ['pimd', 'bgpd', 'zebra']:
-            config = cmd(f'vtysh -d {daemon} -c "show running-config"')
+            config = cmdl(['vtysh', '-d', daemon, '-c', 'show running-config'])
             self.assertIn(f'ip prefix-list {prefix_list} seq 10', config, msg=daemon)
 
         self.cli_delete(['policy'])
