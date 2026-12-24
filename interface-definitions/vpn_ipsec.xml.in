@@ -1265,7 +1265,16 @@
                       #include <include/ipsec/authentication-id.xml.i>
                       #include <include/ipsec/ppk.xml.i>
                       #include <include/ipsec/authentication-rsa.xml.i>
-                      #include <include/ipsec/authentication-x509.xml.i>
+                      <node name="x509">
+                        <properties>
+                          <help>X.509 certificate</help>
+                        </properties>
+                        <children>
+                          #include <include/pki/certificate-key.xml.i>
+                          #include <include/pki/ca-certificate-multi.xml.i>
+                          #include <include/ipsec/x509-revocation.xml.i>
+                        </children>
+                      </node>
                       <leafNode name="mode">
                         <properties>
                           <help>Authentication mode</help>
