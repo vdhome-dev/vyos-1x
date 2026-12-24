@@ -1152,6 +1152,7 @@
         #include <include/bgp/timers-keepalive.xml.i>
       </children>
     </node>
+    #include <include/bgp/neighbor-tcp-mss.xml.i>
     #include <include/bgp/neighbor-ttl-security.xml.i>
     #include <include/bgp/neighbor-update-source.xml.i>
     #include <include/port-number.xml.i>
@@ -1770,6 +1771,7 @@
     #include <include/bgp/neighbor-passive.xml.i>
     #include <include/bgp/neighbor-password.xml.i>
     #include <include/bgp/neighbor-shutdown.xml.i>
+    #include <include/bgp/neighbor-tcp-mss.xml.i>
     #include <include/bgp/neighbor-ttl-security.xml.i>
     #include <include/bgp/neighbor-update-source.xml.i>
     #include <include/bgp/remote-as.xml.i>
