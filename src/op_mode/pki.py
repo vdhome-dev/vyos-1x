@@ -1003,7 +1003,8 @@ def import_crl(name, path):
         crl_data = f.read()
         crl = load_crl(crl_data, wrap_tags=False)
 
-    if not crl:
+    # A CRL without revoked certificates is falsy
+    if crl is None or crl is False:
         print(f'Invalid certificate: {path}')
         return
 
@@ -1368,7 +1369,7 @@ def show_crl(
             for crl_data in cert_dict['crl']:
                 crl = load_crl(crl_data)
 
-                if not crl:
+                if crl is False:
                     continue
 
                 if name and pem:
