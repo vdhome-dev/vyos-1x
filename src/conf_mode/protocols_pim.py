@@ -18,17 +18,23 @@ from ipaddress import IPv4Address
 from ipaddress import IPv4Network
 from signal import SIGTERM
 from sys import exit
+from time import sleep
 
 from vyos.config import Config
 from vyos.configverify import verify_interface_exists
 from vyos.configverify import has_frr_protocol_in_dict
 from vyos.frrender import get_frrender_dict
 from vyos.frrender import pim_daemon
-from vyos.utils.process import process_named_running
+from vyos.utils.file import write_file
 from vyos.utils.process import call
+from vyos.utils.process import cmd
+from vyos.utils.process import process_named_running
+from vyos.utils.process import run
 from vyos import ConfigError
 from vyos import airbag
 airbag.enable()
+
+pim_lists = '/run/frr/config/pimd-lists.conf'
 
 def get_config(config=None):
     if config:
@@ -90,6 +96,23 @@ def verify(config_dict):
 def generate(config_dict):
     return None
 
+def load_filter_lists():
+    """ pimd is only started once PIM is configured and thus it has not seen any
+    prefix-list or access-list which was committed earlier. frr-reload.py compares
+    with the merged configuration of all daemons and will never send them again. """
+    tmp = cmd('vtysh -c "show running-config no-header"')
+    lists = [line for line in tmp.splitlines()
+             if line.startswith(('ip prefix-list ', 'access-list '))]
+    if not lists:
+        return None
+    write_file(pim_lists, '\n'.join(lists) + '\n')
+    # pimd needs a moment before it accepts a connection
+    for _ in range(10):
+        if run(f'vtysh -d {pim_daemon} -f {pim_lists}') == 0:
+            break
+        sleep(1)
+    return None
+
 def apply(config_dict):
     if not has_frr_protocol_in_dict(config_dict, 'pim'):
         return None
@@ -106,6 +129,7 @@ def apply(config_dict):
 
     if not pim_pid:
         call('/usr/lib/frr/pimd -d -F traditional --daemon -A 127.0.0.1')
+        load_filter_lists()
 
     return None
 

@@ -259,5 +259,24 @@ class TestProtocolsPIM(VyOSUnitTestSHIM.TestCase):
                 else:
                     self.assertIn(f' ip igmp join-group {join}', frrconfig)
 
+    def test_07_pim_lists_before_daemon(self):
+        # pimd only runs when PIM is configured. A list committed earlier must
+        # still be known to it, or the boundary is refused.
+        prefix_list = 'pim-early'
+        policy = ['policy', 'prefix-list', prefix_list, 'rule', '10']
+        self.cli_set(policy + ['action', 'permit'])
+        self.cli_set(policy + ['prefix', '239.2.0.0/16'])
+        self.cli_commit()
+
+        interface = Section.interfaces('ethernet')[0]
+        self.cli_set(base_path + ['interface', interface, 'multicast-boundary',
+                                  'prefix-list', prefix_list])
+        self.cli_commit()
+
+        frrconfig = self.getFRRconfig(f'interface {interface}', stop_section='^exit')
+        self.assertIn(f' ip multicast boundary oil {prefix_list}', frrconfig)
+
+        self.cli_delete(['policy'])
+
 if __name__ == '__main__':
     unittest.main(verbosity=2, failfast=VyOSUnitTestSHIM.TestCase.debug_on())
