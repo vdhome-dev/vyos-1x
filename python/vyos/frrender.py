@@ -38,6 +38,7 @@ from vyos.utils.dict import dict_search
 from vyos.utils.dict import dict_set_nested
 from vyos.utils.file import read_file
 from vyos.utils.file import write_file
+from vyos.utils.process import process_named_running
 from vyos.utils.process import rc_cmd
 from vyos.template import get_dhcp_router
 from vyos.template import get_wwan_router
@@ -119,6 +120,7 @@ def drop_conflicting_discard_routes(output: str) -> tuple:
     return output, messages
 
 frr_config_file: str = '/run/frr/config/vyos.frr.conf'
+pim_lists_file: str = '/run/frr/config/pimd-lists.conf'
 # Configuration of the last successful reload, for consumers which have no
 # cached configuration of their own
 frr_applied_config_file: str = '/run/frr/config/vyos.frr.applied.conf'
@@ -971,16 +973,14 @@ class FRRender:
             if 'ospfv3' in config_dict and 'deleted' not in config_dict['ospfv3']:
                 output += render_to_string('frr/ospf6d.frr.j2', config_dict['ospfv3'])
                 output += '\n'
-            # pimd only accepts a multicast boundary when its prefix-list or access-list
-            # already exists, thus policy must be rendered first
-            if 'policy' in config_dict and len(config_dict['policy']) > 0:
-                output += render_to_string('frr/policy.frr.j2', config_dict['policy'])
-                output += '\n'
             if 'pim' in config_dict and 'deleted' not in config_dict['pim']:
                 output += render_to_string('frr/pimd.frr.j2', config_dict['pim'])
                 output += '\n'
             if 'pim6' in config_dict and 'deleted' not in config_dict['pim6']:
                 output += render_to_string('frr/pim6d.frr.j2', config_dict['pim6'])
+                output += '\n'
+            if 'policy' in config_dict and len(config_dict['policy']) > 0:
+                output += render_to_string('frr/policy.frr.j2', config_dict['policy'])
                 output += '\n'
             if 'rip' in config_dict and 'deleted' not in config_dict['rip']:
                 output += render_to_string('frr/ripd.frr.j2', config_dict['rip'])
@@ -1090,6 +1090,29 @@ class FRRender:
         self._pending = (config_dict, dhcp_gateways, wwan_gateways)
         return True
 
+    def _load_pim_lists(self):
+        """
+        pimd refuses a multicast boundary when its prefix-list or access-list is
+        not applied yet. This is the case when both are part of the same reload,
+        and when the list was committed before pimd was started: all other daemons
+        have it, thus frr-reload.py does not send it again. Hand it over first.
+        """
+        if not process_named_running(pim_daemon):
+            return None
+        lists = [line for line in read_file(self._frr_conf).splitlines()
+                 if line.startswith(('ip prefix-list ', 'access-list '))]
+        if not lists:
+            return None
+        write_file(pim_lists_file, '\n'.join(lists) + '\n')
+        # A daemon which was just started needs a moment to accept connections
+        for _ in range(10):
+            rc, emsg = rc_cmd(f'vtysh -d {pim_daemon} -f {pim_lists_file}')
+            if rc == 0:
+                break
+            sleep(1)
+        debug(emsg)
+        return None
+
     def apply(self, count_max=5):
         pending, self._pending = self._pending, None
 
@@ -1099,6 +1122,8 @@ class FRRender:
         if rc != 0:
             debug(emsg)
             raise ConfigError(ERROR_RELOAD_TEST)
+
+        self._load_pim_lists()
 
         count = 0
         emsg = ''
