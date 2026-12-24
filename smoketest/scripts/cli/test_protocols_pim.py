@@ -21,6 +21,7 @@ from base_vyostest_shim import VyOSUnitTestSHIM
 from vyos.configsession import ConfigSessionError
 from vyos.frrender import pim_daemon
 from vyos.ifconfig import Section
+from vyos.utils.process import cmd
 from vyos.utils.process import process_named_running
 
 base_path = ['protocols', 'pim']
@@ -275,6 +276,24 @@ class TestProtocolsPIM(VyOSUnitTestSHIM.TestCase):
 
         frrconfig = self.getFRRconfig(f'interface {interface}', stop_section='^exit')
         self.assertIn(f' ip multicast boundary oil {prefix_list}', frrconfig)
+
+        self.cli_delete(['policy'])
+
+    def test_08_pim_lists_reach_all_daemons(self):
+        # The list of a boundary is loaded before the reload. All other daemons
+        # must have it as well: a route-map in bgpd can use the same list.
+        prefix_list = 'pim-shared'
+        policy = ['policy', 'prefix-list', prefix_list, 'rule', '10']
+        self.cli_set(policy + ['action', 'permit'])
+        self.cli_set(policy + ['prefix', '239.3.0.0/16'])
+        interface = Section.interfaces('ethernet')[0]
+        self.cli_set(base_path + ['interface', interface, 'multicast-boundary',
+                                  'prefix-list', prefix_list])
+        self.cli_commit()
+
+        for daemon in ['pimd', 'bgpd', 'zebra']:
+            config = cmd(f'vtysh -d {daemon} -c "show running-config"')
+            self.assertIn(f'ip prefix-list {prefix_list} seq 10', config, msg=daemon)
 
         self.cli_delete(['policy'])
 

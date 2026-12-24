@@ -1096,6 +1096,8 @@ class FRRender:
         not applied yet. This is the case when both are part of the same reload,
         and when the list was committed before pimd was started: all other daemons
         have it, thus frr-reload.py does not send it again. Hand it over first.
+        All daemons get it: frr-reload.py reads one configuration for all of them,
+        and would skip a list which only pimd has.
         """
         if not process_named_running(pim_daemon):
             return None
@@ -1106,7 +1108,7 @@ class FRRender:
         write_file(pim_lists_file, '\n'.join(lists) + '\n')
         # A daemon which was just started needs a moment to accept connections
         for _ in range(10):
-            rc, emsg = rc_cmd(f'vtysh -d {pim_daemon} -f {pim_lists_file}')
+            rc, emsg = rc_cmd(f'vtysh -f {pim_lists_file}')
             if rc == 0:
                 break
             sleep(1)
