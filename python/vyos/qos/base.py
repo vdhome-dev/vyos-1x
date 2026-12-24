@@ -317,10 +317,11 @@ class QoSBase:
                                     tmp = dict_search(f'{af}.dscp', match_config)
                                     if tmp:
                                         tmp = self._get_dsfield(tmp)
-                                        if af == 'ip':
-                                            filter_cmd += f' match {tc_af} dsfield {tmp} 0xff'
-                                        elif af == 'ipv6':
-                                            filter_cmd += f' match u16 {tmp} 0x0ff0 at 0'
+                                        # The two lowest bits of the field are ECN and not part of
+                                        # the DSCP: a sender or a router may set them on any packet.
+                                        # tc knows where the IPv6 traffic class sits in the header
+                                        field = 'dsfield' if af == 'ip' else 'priority'
+                                        filter_cmd += f' match {tc_af} {field} {tmp} 0xfc'
 
                                     # Will match against total length of an IPv4 packet and
                                     # payload length of an IPv6 packet.
