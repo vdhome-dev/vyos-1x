@@ -1237,6 +1237,9 @@ class TestQoS(VyOSUnitTestSHIM.TestCase):
             in tmp
         )
         self.assertTrue(': ls m1 0bit d 0us m2 300kbit' in tmp)
+
+        # critical is CS5, DSCP 101000
+        self.assertIn('match 00a00000/', get_tc_filter_details(interface))
         self.assertTrue(': rt m1 0bit d 77ms m2 250kbit' in tmp)
 
     def test_22_rate_control_default(self):

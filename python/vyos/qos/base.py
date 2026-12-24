@@ -37,7 +37,7 @@ class QoSBase:
         "immediate": 0x40,
         "flash": 0x60,
         "flash-override": 0x80,
-        "critical": 0x0A,
+        "critical": 0xA0,
         "internet": 0xC0,
         "network": 0xE0,
         "AF11": 0x28,
