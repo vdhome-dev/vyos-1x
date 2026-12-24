@@ -200,6 +200,8 @@
                 updown = "/etc/ipsec.d/vti-up-down {{ peer_conf.vti.bind }}"
                 if_id_in = {{ if_id }}
                 if_id_out = {{ if_id }}
+{%         elif tunnel_conf.bind is vyos_defined %}
+                updown = "/etc/ipsec.d/tunnel-up-down {{ name }}-tunnel-{{ tunnel_id }} {{ tunnel_conf.bind }}"
 {%         endif %}
             }
 {%         if tunnel_conf.passthrough is vyos_defined %}

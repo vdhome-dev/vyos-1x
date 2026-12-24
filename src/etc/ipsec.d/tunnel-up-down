@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+#
+# Copyright VyOS maintainers and contributors <maintainers@vyos.io>
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License version 2 or later as
+# published by the Free Software Foundation.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+# Script called by strongSwan, and at the end of a commit, to keep a tunnel
+# interface up only while its IPsec tunnel is established, so that static
+# routes over it are withdrawn when the peer is lost.
+# Called as tunnel-up-down CHILD_SA_NAME INTERFACE
+
+import os
+import sys
+
+from fcntl import flock
+from fcntl import LOCK_EX
+from syslog import syslog
+from syslog import openlog
+from syslog import LOG_PID
+from syslog import LOG_INFO
+from time import sleep
+
+from vyos.configquery import ConfigTreeQuery
+from vyos.ipsec import get_vici_sas
+from vyos.ipsec import ViciCommandError
+from vyos.ipsec import ViciInitiateError
+from vyos.utils.commit import wait_for_commit_lock
+from vyos.utils.network import interface_exists
+from vyos.utils.process import call
+
+def established(child: str) -> bool:
+    """ Ask the daemon instead of counting events: during a rekey, or when both
+    ends initiate, there is more than one SA for a while """
+    try:
+        sas = get_vici_sas()
+    except (ViciInitiateError, ViciCommandError):
+        return False
+    return any(sa['name'].decode() == child and sa['state'] in [b'INSTALLED', b'REKEYING', b'REKEYED']
+               for ike in sas for conn in ike.values()
+               for sa in conn.get('child-sas', {}).values())
+
+def is_up(interface: str) -> bool:
+    with open(f'/sys/class/net/{interface}/flags') as f:
+        return bool(int(f.read(), 16) & 1)
+
+if __name__ == '__main__':
+    child, interface = sys.argv[1:3]
+
+    # strongSwan waits for this script and does not answer until it ends
+    if os.fork():
+        os._exit(0)
+    os.setsid()
+    null = os.open(os.devnull, os.O_RDWR)
+    for fd in range(3):
+        os.dup2(null, fd)
+
+    openlog(ident='tunnel-up-down', logoption=LOG_PID, facility=LOG_INFO)
+    wait_for_commit_lock()
+
+    with open(f'/run/tunnel-up-down-{interface}.lock', 'w') as lock:
+        flock(lock, LOCK_EX)
+        if not interface_exists(interface):
+            sys.exit(0)
+
+        # A new SA can follow the old one at once
+        if not established(child):
+            sleep(0.5)
+        up = established(child)
+        if up and ConfigTreeQuery().exists(['interfaces', 'tunnel', interface, 'disable']):
+            up = False
+
+        if up != is_up(interface):
+            syslog(f'Interface {interface} {"up" if up else "down"}, follows {child}')
+            call(f'ip link set dev {interface} {"up" if up else "down"}')
+            # zebra misses an interruption that is shorter, and would not
+            # install the static routes again
+            if not up:
+                sleep(1)
