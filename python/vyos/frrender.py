@@ -971,14 +971,16 @@ class FRRender:
             if 'ospfv3' in config_dict and 'deleted' not in config_dict['ospfv3']:
                 output += render_to_string('frr/ospf6d.frr.j2', config_dict['ospfv3'])
                 output += '\n'
+            # pimd only accepts a multicast boundary when its prefix-list or access-list
+            # already exists, thus policy must be rendered first
+            if 'policy' in config_dict and len(config_dict['policy']) > 0:
+                output += render_to_string('frr/policy.frr.j2', config_dict['policy'])
+                output += '\n'
             if 'pim' in config_dict and 'deleted' not in config_dict['pim']:
                 output += render_to_string('frr/pimd.frr.j2', config_dict['pim'])
                 output += '\n'
             if 'pim6' in config_dict and 'deleted' not in config_dict['pim6']:
                 output += render_to_string('frr/pim6d.frr.j2', config_dict['pim6'])
-                output += '\n'
-            if 'policy' in config_dict and len(config_dict['policy']) > 0:
-                output += render_to_string('frr/policy.frr.j2', config_dict['policy'])
                 output += '\n'
             if 'rip' in config_dict and 'deleted' not in config_dict['rip']:
                 output += render_to_string('frr/ripd.frr.j2', config_dict['rip'])
