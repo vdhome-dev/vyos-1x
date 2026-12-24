@@ -18,6 +18,8 @@ import os
 import unittest
 import re
 
+from time import sleep
+
 from base_vyostest_shim import VyOSUnitTestSHIM
 
 from vyos.configsession import ConfigSessionError
@@ -26,6 +28,7 @@ from vyos.utils.convert import encode_to_base64
 from vyos.utils.process import process_named_running
 from vyos.utils.process import rc_cmd
 from vyos.utils.file import read_file
+from vyos.utils.network import get_interface_config
 from vyos.xml_ref import default_value
 
 
@@ -518,6 +521,27 @@ class TestVPNIPsec(VyOSUnitTestSHIM.TestCase):
         for line in swanctl_conf_lines:
             with self.subTest(line=line):
                 self.assertIn(line, swanctl_conf)
+
+        def is_up(interface):
+            return 'UP' in get_interface_config(interface)['flags']
+
+        # A bound interface follows the tunnel: nobody answers here, so it is down
+        bind_path = peer_path + ['tunnel', tunnel_id, 'bind']
+        self.assertTrue(is_up(f'tun{tunnel_id}'))
+        self.cli_set(bind_path + [f'tun{int(tunnel_id) + 1}'])
+        with self.assertRaisesRegex(ConfigSessionError, 'does not exist'):
+            self.cli_commit()
+        self.cli_set(bind_path + [f'tun{tunnel_id}'])
+        self.cli_commit()
+        self.assertIn(
+            f'updown = "/etc/ipsec.d/tunnel-up-down {peer_name}-tunnel-{tunnel_id} tun{tunnel_id}"',
+            read_file(swanctl_file),
+        )
+        for _ in range(20):
+            if not is_up(f'tun{tunnel_id}'):
+                break
+            sleep(0.5)
+        self.assertFalse(is_up(f'tun{tunnel_id}'))
 
         # Verify validation of local/remote prefix
         base_tun_path = peer_path + ['tunnel', tunnel_id]

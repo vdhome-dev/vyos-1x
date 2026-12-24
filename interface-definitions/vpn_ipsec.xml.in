@@ -1386,6 +1386,22 @@
                     <children>
                       #include <include/generic-disable-node.xml.i>
                       #include <include/ipsec/esp-group.xml.i>
+                      <leafNode name="bind">
+                        <properties>
+                          <help>Tunnel interface that is up only while this tunnel is established</help>
+                          <completionHelp>
+                            <path>interfaces tunnel</path>
+                          </completionHelp>
+                          <valueHelp>
+                            <format>tunN</format>
+                            <description>Tunnel interface name</description>
+                          </valueHelp>
+                          <constraint>
+                            <regex>tun[0-9]+</regex>
+                          </constraint>
+                          <constraintErrorMessage>Tunnel interface must be named tunN</constraintErrorMessage>
+                        </properties>
+                      </leafNode>
                       #include <include/ipsec/local-traffic-selector.xml.i>
                       <node name="local">
                         <children>

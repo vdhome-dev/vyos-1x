@@ -41,6 +41,7 @@ from vyos.pki import wrap_certificate
 from vyos.pki import wrap_crl
 from vyos.pki import wrap_public_key
 from vyos.pki import wrap_private_key
+from vyos.template import dot_colon_to_dash
 from vyos.template import ip_from_cidr
 from vyos.template import is_ipv4
 from vyos.template import is_ipv6
@@ -746,6 +747,12 @@ def verify(ipsec):
                     if esp_group_name not in ipsec.get('esp_group'):
                         raise ConfigError(f"Invalid esp-group on tunnel {tunnel} for site-to-site peer {peer}")
 
+                    if 'bind' in tunnel_conf:
+                        if 'vti' in peer_conf:
+                            raise ConfigError(f"Tunnel {tunnel} for site-to-site peer {peer} cannot bind an interface when VTI is used")
+                        if not interface_exists(tunnel_conf['bind']):
+                            raise ConfigError(f"Interface {tunnel_conf['bind']} for tunnel {tunnel} of site-to-site peer {peer} does not exist!")
+
                     esp_group = ipsec['esp_group'][esp_group_name]
 
                     if 'mode' in esp_group and esp_group['mode'] == 'transport':
@@ -987,6 +994,16 @@ def apply(ipsec):
                 db.commit(lambda interface: ipsec['vti_interface_dicts'][interface])
         else:
             remove_vti_updown_db()
+
+        # An interface that is bound to a tunnel is not up before the tunnel is.
+        # The script does its work after this commit
+        for peer, peer_conf in (dict_search('site_to_site.peer', ipsec) or {}).items():
+            if 'disable' in peer_conf:
+                continue
+            name = dot_colon_to_dash(peer.replace('@', ''))
+            for tunnel, tunnel_conf in peer_conf.get('tunnel', {}).items():
+                if 'bind' in tunnel_conf and 'disable' not in tunnel_conf:
+                    call(f'/etc/ipsec.d/tunnel-up-down {name}-tunnel-{tunnel} {tunnel_conf["bind"]}')
     if ipsec:
         if ipsec.get('nhrp_exists', False):
             try:
