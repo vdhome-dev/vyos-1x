@@ -20,6 +20,7 @@ from signal import SIGTERM
 from sys import exit
 
 from vyos.config import Config
+from vyos.configverify import verify_access_list
 from vyos.configverify import verify_interface_exists
 from vyos.configverify import has_frr_protocol_in_dict
 from vyos.frrender import get_frrender_dict
@@ -67,6 +68,8 @@ def verify(config_dict):
         for peer, peer_config in pim['msdp'].get('peer', {}).items():
             if 'source_address' not in peer_config:
                 raise ConfigError(f'Source address must be defined for MSDP peer "{peer}"!')
+            for access_list in peer_config.get('sa_filter', {}).values():
+                verify_access_list(access_list, config_dict)
 
     if 'rp' in pim:
         if 'address' not in pim['rp']:

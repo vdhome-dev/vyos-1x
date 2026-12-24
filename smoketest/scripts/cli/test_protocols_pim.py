@@ -232,5 +232,19 @@ class TestProtocolsPIM(VyOSUnitTestSHIM.TestCase):
 
         self.cli_delete(['policy'])
 
+    def test_06_pim_msdp_filter_needs_its_list(self):
+        self.cli_set(base_path + ['interface', Section.interfaces('ethernet')[0]])
+        peer_path = base_path + ['msdp', 'peer', '192.0.2.2']
+        self.cli_set(peer_path + ['source-address', '192.0.2.1'])
+        self.cli_set(peer_path + ['sa-filter', 'import', '199'])
+
+        # verify() - the access-list does not exist
+        with self.assertRaises(ConfigSessionError):
+            self.cli_commit()
+
+        self.cli_delete(peer_path + ['sa-filter'])
+        self.cli_commit()
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2, failfast=VyOSUnitTestSHIM.TestCase.debug_on())
